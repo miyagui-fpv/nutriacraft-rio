@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="NutriaCraft: juego voxel 3D pixelado de navegador en español. Controla una nutria, bucea buscando almejas, piedritas brillantes y peces, fabrica objetos y construye tu propia presa." />
+  <meta name="theme-color" content="#4c321e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+
+  <!-- Open Graph / Social Share -->
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="es_ES" />
+  <meta property="og:site_name" content="NutriaCraft" />
+  <meta property="og:url" content="https://miyagui-fpv.github.io/nutriacraft-rio/" />
+  <meta property="og:title" content="NutriaCraft — Aventura Vóxel 3D del Río" />
+  <meta property="og:description" content="Juego voxel 3D pixelado en español: nada, bucea con tu nutria, abre almejas, pesca y construye tu presa bloque a bloque en PC o móvil." />
+  <meta property="og:image" content="https://miyagui-fpv.github.io/nutriacraft-rio/og-cover.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Nutria pixelada en su muelle de madera en el valle del río de NutriaCraft" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="NutriaCraft — Aventura Vóxel 3D del Río" />
+  <meta name="twitter:description" content="Nada, bucea buscando almejas y peces, y construye tu propia presa con una nutria voxel en 3D." />
+  <meta name="twitter:image" content="https://miyagui-fpv.github.io/nutriacraft-rio/og-cover.png" />
+
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <title>NutriaCraft — Aventura Vóxel del Río</title>
+  <script>
+    (function () {
+      var h = location.hostname;
+      var id = '';
+      if (h.endsWith('.github.io') || h.endsWith('.netlify.app')) {
+        id = 'e6fd1e1c-cc9c-48a4-8775-ff4b614ab791';
+      } else if (h.endsWith('.itch.zone') || h.endsWith('.itch.io') || h.indexOf('hwcdn.net') !== -1) {
+        id = 'a4acb240-dfec-4d71-8880-53b9c5577965';
+      }
+      if (!id) return;
+      var s = document.createElement('script');
+      s.defer = true;
+      s.src = 'https://stats.detector-cv.com/script.js';
+      s.setAttribute('data-website-id', id);
+      document.head.appendChild(s);
+    })();
+  </script>
+  <style>
+    :root {
+      --wood-dark: #4c321e;
+      --wood-mid: #734c2e;
+      --wood-light: #a67448;
+      --cream: #fff6e5;
+      --aqua: #46c8f5;
+      --aqua-deep: #1e6c96;
+      --leaf: #59b848;
+      --gold: #ffd447;
+      --danger: #e05247;
+      --pixel-shadow: 0 4px 0 rgba(25, 18, 12, 0.72);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      background: #6cc8f5;
+      font-family: "Trebuchet MS", "Segoe UI", Tahoma, sans-serif;
+      color: var(--cream);
+      overscroll-behavior: none;
+      -webkit-touch-callout: none;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      touch-action: none;
+    }
+
+    /* Underwater dreamy tint */
+    #underwater-tint {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 45%, rgba(40, 175, 235, 0.22), rgba(10, 75, 130, 0.48));
+      opacity: 0;
+      transition: opacity 0.22s ease;
+      z-index: 5;
+    }
+    #underwater-tint.active {
+      opacity: 1;
+    }
+
+    /* Pixel crosshair */
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 18px;
+      height: 18px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 10;
+    }
+    #crosshair::before, #crosshair::after {
+      content: "";
+      position: absolute;
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 0 0 2px rgba(20, 26, 32, 0.65);
+    }
+    #crosshair::before { left: 8px; top: 0; width: 2px; height: 18px; }
+    #crosshair::after { top: 8px; left: 0; width: 18px; height: 2px; }
+    #crosshair.target::before, #crosshair.target::after { background: var(--gold); }
+    #crosshair.break-mode::before, #crosshair.break-mode::after { background: #ff6b4a; }
+
+    /* Pixel box utility */
+    .px-panel {
+      background: rgba(54, 38, 26, 0.9);
+      border: 3px solid #2b1b11;
+      box-shadow:
+        inset 3px 3px 0 rgba(255, 235, 200, 0.18),
+        inset -3px -3px 0 rgba(0, 0, 0, 0.35),
+        var(--pixel-shadow);
+    }
+
+    .px-btn {
+      font-family: inherit;
+      font-weight: 800;
+      letter-spacing: 0.25px;
+      color: #fffaf0;
+      background: var(--wood-mid);
+      border: 3px solid #2b1b11;
+      box-shadow:
+        inset 2px 2px 0 rgba(255, 235, 200, 0.28),
+        inset -2px -2px 0 rgba(0, 0, 0, 0.35),
+        0 3px 0 rgba(25, 18, 12, 0.7);
+      padding: 6px 10px;
+      cursor: pointer;
+      transition: transform 0.06s ease, filter 0.1s ease;
+      font-size: 12.5px;
+      touch-action: manipulation;
+    }
+    .px-btn:hover { filter: brightness(1.12); }
+    .px-btn:active {
+      transform: translateY(2px);
+      box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.3), 0 1px 0 rgba(25, 18, 12, 0.7);
+    }
+    .px-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+    .px-btn.green { background: #469c3c; }
+    .px-btn.aqua { background: #2689b8; }
+    .px-btn.gold { background: #cf8c1d; }
+    .px-btn.danger { background: #b5433b; }
+
+    /* FPS Debug Overlay (F3) */
+    #fps-counter {
+      padding: 4px 10px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #9eff8a;
+      background: rgba(16, 20, 26, 0.88);
+      border: 2px solid #355939;
+      pointer-events: none;
+      display: none;
+      white-space: nowrap;
+    }
+    #fps-counter.visible { display: block; }
+
+    /* Compass Bar (top-center) */
+    #compass-bar {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 5px 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+      font-weight: 800;
+      z-index: 21;
+      white-space: nowrap;
+    }
+    .compass-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      color: #f5ead6;
+    }
+    .compass-arrow {
+      display: inline-block;
+      color: var(--gold);
+      font-size: 13px;
+      min-width: 14px;
+      text-align: center;
+    }
+
+    /* Short Tutorial Banner */
+    #tutorial-pill {
+      position: fixed;
+      top: 48px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+      font-weight: 800;
+      background: rgba(30, 96, 138, 0.94);
+      border-color: #9be4ff;
+      z-index: 26;
+      max-width: min(460px, 86vw);
+    }
+    #tutorial-pill.hidden { display: none; }
+    #tutorial-step-tag {
+      background: var(--gold);
+      color: #2b1b11;
+      padding: 2px 6px;
+      font-size: 11px;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+    #btn-skip-tut {
+      padding: 3px 7px;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    /* Top-left Quest & Quick Actions */
+    #hud-top-left {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      left: max(10px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      z-index: 20;
+      max-width: 295px;
+    }
+
+    #quest-card { padding: 9px 11px; }
+    .quest-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--gold);
+      font-weight: 900;
+      margin-bottom: 3px;
+    }
+    #quest-title { font-size: 13.5px; font-weight: 800; margin-bottom: 2px; color: #ffffff; }
+    #quest-desc { font-size: 11.5px; color: #e9d9c3; line-height: 1.28; margin-bottom: 5px; }
+    .progress-track { height: 9px; background: #291c13; border: 2px solid #1c120b; position: relative; }
+    #quest-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #4ec946, #8ff065);
+      transition: width 0.25s ease;
+    }
+    #quest-progress-text { font-size: 11px; color: #bfe8ff; margin-top: 3px; font-weight: 700; }
+
+    #top-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    #btn-mobile-menu { display: none; }
+    #secondary-buttons {
+      display: contents;
+    }
+
+    /* iOS Safari standalone tip (shown only on iOS Safari browser, hidden in PWA/desktop) */
+    #ios-pwa-tip {
+      display: none;
+      font-size: 11.5px;
+      color: #ffe89e;
+      background: rgba(24, 48, 72, 0.9);
+      border: 2px solid #69c5f0;
+      padding: 6px 10px;
+      margin-top: 8px;
+      line-height: 1.35;
+    }
+    body.ios-safari #ios-pwa-tip { display: block; }
+
+    /* Top-right status counters & collapsible PC help */
+    #hud-top-right {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      right: max(10px, env(safe-area-inset-right));
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      z-index: 20;
+    }
+    .top-right-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    #stats-pill {
+      padding: 6px 10px;
+      display: flex;
+      gap: 10px;
+      font-size: 12.5px;
+      font-weight: 800;
+      align-items: center;
+    }
+    .stat-chip {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: transform 0.18s ease, color 0.18s ease;
+    }
+    .stat-chip img {
+      width: 18px;
+      height: 18px;
+      image-rendering: pixelated;
+    }
+    .stat-chip .stat-lbl {
+      font-size: 11px;
+      color: #d9c6ab;
+      font-weight: 700;
+    }
+    .stat-chip.bump {
+      transform: scale(1.26);
+      color: var(--gold);
+    }
+    .stat-chip.bump .stat-lbl { color: var(--gold); }
+
+    #btn-help {
+      min-width: 34px;
+      padding: 6px 9px;
+      font-size: 13px;
+    }
+
+    #controls-mini {
+      padding: 7px 10px;
+      font-size: 11.5px;
+      color: #e6d7c1;
+      line-height: 1.48;
+      text-align: right;
+      max-width: 330px;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    #controls-mini.collapsed {
+      display: none;
+    }
+    #controls-mini b { color: var(--gold); }
+
+    /* Toast & NPC Speech banner */
+    #toast-area {
+      position: fixed;
+      top: 94px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      z-index: 30;
+      pointer-events: none;
+    }
+    .toast-msg {
+      padding: 8px 14px;
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #fffdf5;
+      animation: toastPop 0.2s ease-out;
+      text-align: center;
+      max-width: 360px;
+    }
+    .toast-msg.gold { background: rgba(168, 108, 16, 0.95); border-color: #ffe278; }
+    .toast-msg.npc  { background: rgba(30, 108, 150, 0.94); border-color: #9be4ff; }
+    .toast-msg.warn { background: rgba(158, 48, 38, 0.94); border-color: #ff9c8a; }
+    @keyframes toastPop {
+      from { transform: translateY(-10px) scale(0.95); opacity: 0; }
+      to { transform: translateY(0) scale(1); opacity: 1; }
+    }
+
+    /* Bottom HUD: Breath + Turbo + Hotbar */
+    #hud-bottom {
+      position: fixed;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      z-index: 20;
+      max-width: 96vw;
+    }
+
+    #status-bars {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      min-height: 20px;
+    }
+    #breath-bar { display: none; gap: 4px; padding: 4px 8px; }
+    #breath-bar.visible { display: flex; }
+    .bubble-dot {
+      width: 14px;
+      height: 14px;
+      background: #6ee2ff;
+      border: 2px solid #164f78;
+      box-shadow: inset 3px 3px 0 #ffffff;
+    }
+    .bubble-dot.empty { background: rgba(20, 45, 65, 0.55); box-shadow: none; }
+
+    #turbo-pill {
+      display: none;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #fff38a;
+      background: rgba(212, 118, 22, 0.9);
+      border: 2px solid #402006;
+    }
+    #turbo-pill.visible { display: block; }
+
+    #selected-label {
+      font-size: 12.5px;
+      font-weight: 800;
+      text-shadow: 0 2px 0 rgba(0, 0, 0, 0.85);
+      background: rgba(28, 20, 14, 0.72);
+      padding: 3px 10px;
+      border: 2px solid rgba(0, 0, 0, 0.45);
+      text-align: center;
+      max-width: 90vw;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #hotbar {
+      display: flex;
+      gap: 5px;
+      padding: 6px;
+      max-width: 100%;
+      overflow-x: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #c99457 #24170f;
+      touch-action: pan-x;
+    }
+
+    .slot {
+      width: 52px;
+      height: 52px;
+      flex: 0 0 auto;
+      background: rgba(34, 24, 17, 0.85);
+      border: 3px solid #22150d;
+      box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.45);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .slot.selected {
+      border-color: var(--gold);
+      background: rgba(112, 84, 42, 0.92);
+      box-shadow: 0 0 0 2px #2b1b11, inset 0 0 0 2px rgba(255, 240, 160, 0.5);
+      transform: translateY(-2px);
+    }
+    .slot.drag-over {
+      border-color: #78ff8c !important;
+      background: rgba(58, 128, 62, 0.92) !important;
+      transform: scale(1.06);
+    }
+    .slot img {
+      width: 34px;
+      height: 34px;
+      image-rendering: pixelated;
+      pointer-events: none;
+    }
+    .slot-key {
+      position: absolute;
+      top: 2px;
+      left: 4px;
+      font-size: 10px;
+      font-weight: 800;
+      color: #cbb59c;
+    }
+    .slot-count {
+      position: absolute;
+      bottom: 2px;
+      right: 4px;
+      font-size: 12px;
+      font-weight: 900;
+      color: #ffffff;
+      text-shadow: 1px 1px 0 #000;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(12, 22, 34, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 14px;
+    }
+    .modal-backdrop.hidden { display: none; }
+
+    .modal-box {
+      width: min(860px, 96vw);
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 18px 20px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .modal-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 3px solid #2b1b11;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      gap: 10px;
+    }
+    .modal-title h2 {
+      margin: 0;
+      font-size: 20px;
+      color: var(--gold);
+      text-shadow: 0 2px 0 #1e130b;
+    }
+
+    /* Title screen specific */
+    #title-box { width: min(640px, 95vw); text-align: center; }
+    #title-logo {
+      font-size: 38px;
+      font-weight: 900;
+      color: var(--gold);
+      text-shadow: 0 4px 0 #3d240f, 3px 0 0 #3d240f, -3px 0 0 #3d240f, 0 -3px 0 #3d240f;
+      margin: 4px 0 6px;
+      letter-spacing: 1px;
+    }
+    .title-sub { font-size: 14.5px; color: #ccefff; margin-bottom: 14px; font-weight: 700; }
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      text-align: left;
+      margin: 12px 0 16px;
+    }
+    .ctrl-item {
+      background: rgba(29, 20, 14, 0.65);
+      border: 2px solid #2b1b11;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      line-height: 1.38;
+    }
+    .ctrl-item b { color: var(--gold); }
+
+    /* Craft & Inventory two-column layout */
+    .inv-craft-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      gap: 16px;
+    }
+    @media (max-width: 740px) {
+      .inv-craft-grid { grid-template-columns: 1fr; }
+    }
+    .section-sub {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #9be4ff;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin: 0 0 8px;
+    }
+    #inv-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+      gap: 7px;
+      max-height: 310px;
+      overflow-y: auto;
+      padding-right: 4px;
+      scrollbar-width: auto;
+      scrollbar-color: #c99457 #24170f;
+    }
+    .inv-card {
+      background: rgba(32, 22, 15, 0.85);
+      border: 2px solid #24170f;
+      padding: 7px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 4px;
+      cursor: grab;
+      touch-action: manipulation;
+    }
+    .inv-card:active { cursor: grabbing; }
+    .inv-card:hover { border-color: var(--gold); background: rgba(74, 52, 33, 0.9); }
+    .inv-card.dragging { opacity: 0.45; border-color: #78ff8c; }
+    .inv-card img { width: 34px; height: 34px; image-rendering: pixelated; pointer-events: none; }
+    .inv-card-name { font-size: 11px; font-weight: 800; color: #fff6e5; }
+    .inv-card-cnt { font-size: 11px; color: var(--gold); font-weight: 800; }
+
+    /* Synchronized Drag-Drop Hotbar inside Craft Modal */
+    #modal-hotbar-wrap {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 2px solid #2b1b11;
+    }
+    #modal-hotbar {
+      display: flex;
+      gap: 5px;
+      overflow-x: auto;
+      padding: 4px 2px;
+    }
+    #modal-hotbar .slot { width: 46px; height: 46px; }
+    #modal-hotbar .slot img { width: 30px; height: 30px; }
+
+    /* Always-visible Scrollbar on Recipe List */
+    #recipe-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 390px;
+      overflow-y: scroll;
+      padding-right: 8px;
+      scrollbar-width: auto;
+      scrollbar-color: #d4a059 #22150d;
+    }
+    #recipe-list::-webkit-scrollbar {
+      width: 12px;
+      display: block;
+    }
+    #recipe-list::-webkit-scrollbar-track {
+      background: #22150d;
+      border: 2px solid #140c07;
+    }
+    #recipe-list::-webkit-scrollbar-thumb {
+      background: #c99457;
+      border: 2px solid #22150d;
+    }
+    #recipe-list::-webkit-scrollbar-thumb:hover {
+      background: #e0ad6e;
+    }
+
+    .recipe-row {
+      background: rgba(34, 26, 22, 0.88);
+      border: 2px solid #443b36;
+      padding: 9px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .recipe-row.craftable {
+      background: rgba(33, 68, 36, 0.88);
+      border-color: #63cf59;
+    }
+    .recipe-row.locked {
+      background: rgba(45, 42, 42, 0.78);
+      border-color: #5e5a5a;
+      opacity: 0.86;
+    }
+    .recipe-row.done-upgrade {
+      background: rgba(36, 72, 92, 0.82);
+      border-color: #63c7f5;
+    }
+    .recipe-info { flex: 1; min-width: 0; }
+    .recipe-name { font-size: 13.5px; font-weight: 800; color: #fff6e5; }
+    .recipe-desc { font-size: 11.5px; color: #d6c5ae; margin: 2px 0 4px; }
+    .recipe-cost { font-size: 11.5px; font-weight: 700; }
+    .recipe-cost .cost-ok { color: #8ff589; }
+    .recipe-cost .missing { color: #ff7a70; }
+
+    .craft-btn-group {
+      display: flex;
+      gap: 4px;
+      flex-wrap: nowrap;
+      flex-shrink: 0;
+    }
+    .craft-btn-group .px-btn {
+      padding: 5px 8px;
+      font-size: 11.5px;
+    }
+
+    /* Journal quests list */
+    .quest-row {
+      background: rgba(32, 22, 15, 0.85);
+      border: 2px solid #24170f;
+      padding: 9px 12px;
+      margin-bottom: 7px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .quest-row.done {
+      border-color: #59b848;
+      background: rgba(35, 68, 34, 0.72);
+    }
+
+    /* Reset Confirmation Modal */
+    #confirm-reset-box {
+      width: min(440px, 92vw);
+      text-align: center;
+    }
+
+    /* ── Mobile / Touch Controls ─────────────────────────────────────────── */
+    #touch-controls {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 24;
+      display: none;
+    }
+    body.touch-mode #touch-controls { display: block; }
+    body.touch-mode #controls-mini { display: none; }
+
+    /* Ensure hotbar never overlaps left joystick or right action pad in touch mode */
+    body.touch-mode #hud-bottom {
+      max-width: calc(100vw - 295px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    }
+
+    /* Left Virtual Joystick */
+    #touch-joy-zone {
+      position: fixed;
+      left: max(12px, env(safe-area-inset-left));
+      bottom: max(14px, env(safe-area-inset-bottom));
+      width: 124px;
+      height: 124px;
+      pointer-events: auto;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #touch-joy-base {
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      background: rgba(38, 26, 18, 0.45);
+      border: 3px solid rgba(255, 240, 210, 0.48);
+      box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.25), 0 4px 0 rgba(20, 14, 10, 0.45);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #touch-joy-knob {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: rgba(255, 212, 71, 0.88);
+      border: 3px solid #2b1b11;
+      box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.45), 0 3px 0 rgba(25, 18, 12, 0.6);
+      transform: translate(0px, 0px);
+      pointer-events: none;
+    }
+
+    /* Right Pixel Action Pad — every button >= 44x44px (lifted above Netlify badge) */
+    #touch-actions {
+      position: fixed;
+      right: max(12px, env(safe-area-inset-right));
+      bottom: max(66px, calc(env(safe-area-inset-bottom) + 62px));
+      display: grid;
+      grid-template-columns: repeat(2, minmax(60px, 1fr));
+      gap: 7px;
+      pointer-events: auto;
+      touch-action: none;
+    }
+    .t-btn {
+      min-width: 60px;
+      min-height: 48px;
+      font-family: inherit;
+      font-weight: 900;
+      font-size: 10.5px;
+      line-height: 1.1;
+      color: #fffdf5;
+      background: rgba(88, 59, 36, 0.88);
+      border: 3px solid #22150d;
+      box-shadow: inset 2px 2px 0 rgba(255, 240, 210, 0.28), 0 3px 0 rgba(20, 14, 10, 0.72);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+      padding: 4px 5px;
+      text-align: center;
+    }
+    .t-btn span.t-ico { font-size: 16px; line-height: 1; pointer-events: none; }
+    .t-btn.pressed {
+      transform: translateY(2px);
+      filter: brightness(1.2);
+      box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.35), 0 1px 0 rgba(20, 14, 10, 0.72);
+    }
+    .t-btn.mine { background: rgba(186, 86, 48, 0.92); }
+    .t-btn.use  { background: rgba(70, 156, 60, 0.92); }
+    .t-btn.jump { background: rgba(207, 140, 29, 0.92); }
+    .t-btn.dive { background: rgba(34, 128, 178, 0.92); }
+    .t-btn.talk { background: rgba(45, 114, 158, 0.9); }
+    .t-btn.undo { background: rgba(112, 74, 138, 0.9); }
+
+    /* Rotate Device Prompt disabled so player can freely play in portrait or landscape */
+    #rotate-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(18, 28, 42, 0.93);
+      z-index: 80;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+    }
+
+    /* Responsive mobile landscape & narrow screens (optimized for iOS Safari 320-390px height!) */
+    @media (max-width: 920px), (max-height: 520px) {
+      #hud-top-left {
+        top: max(5px, env(safe-area-inset-top));
+        left: max(6px, env(safe-area-inset-left));
+        max-width: min(215px, 46vw);
+        gap: 4px;
+      }
+      #quest-card { padding: 4px 7px; }
+      .quest-header { font-size: 9px; margin-bottom: 1px; }
+      #quest-title {
+        font-size: 11px;
+        margin-bottom: 2px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #quest-desc { display: none; }
+      .progress-track { height: 6px; }
+      #quest-progress-text { display: none; }
+
+      .px-btn { padding: 5px 8px; font-size: 11px; border-width: 2px; min-height: 32px; }
+      #top-buttons { gap: 4px; }
+
+      /* Collapse secondary buttons behind ☰ Menú on mobile so joystick never overlaps! */
+      #btn-mobile-menu { display: inline-flex; align-items: center; }
+      #secondary-buttons {
+        display: none;
+        flex-wrap: wrap;
+        gap: 4px;
+        background: rgba(42, 29, 20, 0.95);
+        border: 2px solid #22150d;
+        padding: 6px;
+        max-width: min(260px, 72vw);
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+      }
+      #secondary-buttons.open { display: flex; }
+
+      #compass-bar {
+        top: max(5px, env(safe-area-inset-top));
+        padding: 3px 7px;
+        gap: 6px;
+        font-size: 10.5px;
+      }
+      #tutorial-pill {
+        top: 34px;
+        padding: 4px 8px;
+        font-size: 10.5px;
+        gap: 6px;
+      }
+
+      #hud-top-right {
+        top: max(5px, env(safe-area-inset-top));
+        right: max(6px, env(safe-area-inset-right));
+      }
+      #stats-pill { padding: 4px 7px; gap: 7px; font-size: 11px; }
+      .stat-chip .stat-lbl { display: none; }
+      #btn-help { display: none; }
+      #controls-mini { display: none; }
+
+      #hud-bottom {
+        bottom: max(4px, env(safe-area-inset-bottom));
+        gap: 2px;
+      }
+      #selected-label { font-size: 10px; padding: 2px 6px; max-width: 50vw; }
+      #hotbar { padding: 3px; gap: 2px; }
+      .slot { width: 42px; height: 42px; border-width: 2px; }
+      .slot img { width: 26px; height: 26px; }
+      .slot-key { display: none; }
+      .slot-count { font-size: 9.5px; }
+
+      #touch-joy-zone {
+        left: max(8px, env(safe-area-inset-left));
+        bottom: max(8px, env(safe-area-inset-bottom));
+        width: 104px;
+        height: 104px;
+      }
+      #touch-joy-base { width: 92px; height: 92px; }
+      #touch-joy-knob { width: 40px; height: 40px; }
+
+      /* 3x2 compact right action pad lifted cleanly above bottom-right Netlify badge! */
+      #touch-actions {
+        right: max(12px, env(safe-area-inset-right));
+        bottom: max(66px, calc(env(safe-area-inset-bottom) + 62px));
+        grid-template-columns: repeat(3, 52px);
+        gap: 4px;
+      }
+      .t-btn { min-width: 52px; min-height: 46px; font-size: 9px; padding: 2px; border-width: 2px; }
+      .t-btn span.t-ico { font-size: 13px; }
+
+      body.touch-mode #hud-bottom {
+        max-width: calc(100vw - 340px - env(safe-area-inset-left) - env(safe-area-inset-right));
+      }
+
+      #toast-area { top: 64px; }
+      .toast-msg { font-size: 11px; padding: 5px 9px; max-width: 240px; }
+
+      .modal-box { padding: 12px 14px; max-height: 90dvh; }
+      #title-logo { font-size: 24px; }
+      .title-sub { font-size: 12px; margin-bottom: 8px; }
+      .controls-grid { grid-template-columns: 1fr; gap: 5px; margin: 6px 0 10px; }
+      .ctrl-item { padding: 6px 8px; font-size: 11.5px; }
+    }
+
+    @media (max-width: 600px) {
+      #touch-joy-zone {
+        left: max(10px, env(safe-area-inset-left));
+        bottom: max(66px, calc(env(safe-area-inset-bottom) + 62px));
+      }
+      #touch-actions {
+        right: max(10px, env(safe-area-inset-right));
+        bottom: max(66px, calc(env(safe-area-inset-bottom) + 62px));
+        grid-template-columns: repeat(3, 54px);
+        gap: 4px;
+      }
+      .t-btn { min-width: 54px; min-height: 46px; }
+      body.touch-mode #hud-bottom {
+        bottom: max(186px, calc(env(safe-area-inset-bottom) + 182px));
+        max-width: 94vw;
+      }
+      #tutorial-pill {
+        top: 96px;
+        max-width: 92vw;
+      }
+      #toast-area { top: 142px; }
+      #compass-bar { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="underwater-tint"></div>
+  <div id="crosshair"></div>
+
+  <!-- Compass Bar -->
+  <div id="compass-bar" class="px-panel" aria-label="Brújula del río">
+    <div class="compass-item" title="Almeja más cercana">🐚 <span id="cmp-clam">--</span></div>
+    <div class="compass-item" title="Pez más cercano">🐟 <span id="cmp-fish">--</span></div>
+    <div class="compass-item" title="Zona de construcción (Muelle / Presa)">🪵 <span id="cmp-dock">--</span></div>
+  </div>
+
+  <!-- Short Interactive Tutorial -->
+  <div id="tutorial-pill" class="px-panel hidden">
+    <span id="tutorial-step-tag">Paso 1/4</span>
+    <span id="tutorial-text">Muévete con WASD o el joystick izquierdo.</span>
+    <button id="btn-skip-tut" class="px-btn" type="button">Saltar</button>
+  </div>
+
+  <!-- Top Left HUD -->
+  <div id="hud-top-left">
+    <div id="quest-card" class="px-panel">
+      <div class="quest-header">
+        <span>Reto del Río</span>
+        <span id="quest-counter">0 / 10</span>
+      </div>
+      <div id="quest-title">¡Clack! Abre 3 Almejas</div>
+      <div id="quest-desc">Bucea en el río, recoge almejas y usa Poner / Usar.</div>
+      <div class="progress-track"><div id="quest-bar"></div></div>
+      <div id="quest-progress-text">0 / 3</div>
+    </div>
+    <div id="top-buttons">
+      <button id="btn-craft" class="px-btn gold" type="button">Mochila (E)</button>
+      <button id="btn-mobile-menu" class="px-btn aqua" type="button">☰ Menú</button>
+      <div id="secondary-buttons">
+        <button id="btn-journal" class="px-btn aqua" type="button">Diario (J)</button>
+        <button id="btn-cam" class="px-btn" type="button">Cámara: 3ª Persona (V)</button>
+        <button id="btn-breakmode" class="px-btn" type="button">Modo: Normal (B)</button>
+        <button id="btn-time" class="px-btn" type="button">Día (T)</button>
+        <button id="btn-quality" class="px-btn" type="button">Calidad: Alta</button>
+        <button id="btn-music" class="px-btn" type="button">Música: ON</button>
+        <button id="btn-touch" class="px-btn" type="button">Táctil: OFF</button>
+        <button id="btn-fullscreen" class="px-btn" type="button">⛶ Pantalla</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Right HUD -->
+  <div id="hud-top-right">
+    <div class="top-right-row">
+      <div id="stats-pill" class="px-panel">
+        <div id="chip-clams" class="stat-chip" title="Almejas en tu mochila (ábrelas con Poner / Usar)">
+          <img id="ico-clams" alt="Almejas" /><span class="stat-lbl">Almejas</span><span id="cnt-clams">0</span>
+        </div>
+        <div id="chip-pebble" class="stat-chip" title="Piedritas brillantes recogidas">
+          <img id="ico-pebble" alt="Piedritas" /><span class="stat-lbl">Piedritas</span><span id="cnt-pebble">0</span>
+        </div>
+        <div id="chip-fish" class="stat-chip" title="Peces atrapados en tu mochila">
+          <img id="ico-fish" alt="Peces" /><span class="stat-lbl">Peces</span><span id="cnt-fish">0</span>
+        </div>
+      </div>
+      <button id="btn-help" class="px-btn" type="button" title="Mostrar u ocultar ayuda de controles (H)">?</button>
+    </div>
+    <div id="fps-counter">FPS: 60</div>
+    <div id="controls-mini" class="px-panel">
+      <b>WASD</b> Mover · <b>Espacio</b> Saltar/Subir · <b>Ctrl</b> Bucear · <b>Shift</b> Turbo<br/>
+      <b>Picar / Atrapar:</b> Clic Izq o F · <b>Poner / Usar:</b> Clic Der o R<br/>
+      <b>Ctrl+Z</b> Deshacer bloque · <b>B</b> Modo Romper · <b>G</b> Hablar · <b>F3</b> FPS · <b>H</b> Ocultar
+    </div>
+  </div>
+
+  <!-- Toasts -->
+  <div id="toast-area"></div>
+
+  <!-- Bottom HUD -->
+  <div id="hud-bottom">
+    <div id="status-bars">
+      <div id="breath-bar" class="px-panel"></div>
+      <div id="turbo-pill">⚡ TURBO NUTRIA</div>
+    </div>
+    <div id="selected-label">Tablones — Poner / Usar (Clic Der o R)</div>
+    <div id="hotbar" class="px-panel"></div>
+  </div>
+
+  <!-- Mobile / Touch Controls -->
+  <div id="touch-controls" aria-label="Controles táctiles">
+    <div id="touch-joy-zone">
+      <div id="touch-joy-base">
+        <div id="touch-joy-knob"></div>
+      </div>
+    </div>
+    <div id="touch-actions">
+      <button id="t-mine" class="t-btn mine" type="button"><span class="t-ico">⛏</span>Picar / Atrapar</button>
+      <button id="t-use" class="t-btn use" type="button"><span class="t-ico">🧱</span>Poner / Usar</button>
+      <button id="t-jump" class="t-btn jump" type="button"><span class="t-ico">⬆</span>Saltar / Subir</button>
+      <button id="t-dive" class="t-btn dive" type="button"><span class="t-ico">⬇</span>Bucear</button>
+      <button id="t-talk" class="t-btn talk" type="button"><span class="t-ico">💬</span>Hablar</button>
+      <button id="t-undo" class="t-btn undo" type="button"><span class="t-ico">↶</span>Deshacer</button>
+    </div>
+  </div>
+
+  <!-- Portrait Rotate Prompt for Mobile -->
+  <div id="rotate-overlay" role="dialog" aria-label="Gira el móvil">
+    <div class="px-panel modal-box" style="max-width:360px;">
+      <div style="font-size:40px; margin-bottom:8px;">📱↻</div>
+      <h2 style="margin:0 0 8px; color:var(--gold);">Gira el móvil en horizontal</h2>
+      <p style="font-size:13.5px; color:#e9d9c3; line-height:1.45; margin:0 0 14px;">
+        NutriaCraft se ve y se controla mucho mejor en horizontal para tener espacio para el joystick, los botones y el río 3D.
+      </p>
+      <button id="btn-allow-portrait" class="px-btn aqua" type="button">Seguir en vertical igualmente</button>
+    </div>
+  </div>
+
+  <!-- Welcome Title Overlay -->
+  <div id="title-modal" class="modal-backdrop">
+    <div id="title-box" class="px-panel modal-box">
+      <div id="title-logo">NUTRIACRAFT</div>
+      <div class="title-sub">Aventura Vóxel 3D · Nada, Bucea, Colecciona y Construye tu Presa</div>
+      <p style="font-size:13.5px; color:#f0e2ce; margin:0 0 10px; line-height:1.45;">
+        Eres una nutria pixelada en el <b>Valle del Río</b>. Bucea en la Laguna de las Perlas para encontrar almejas, piedritas brillantes y peces rápidos, ábrelas en tu barriga y construye tu propia presa bloque a bloque.
+      </p>
+      <div class="controls-grid">
+        <div class="ctrl-item"><b>PC:</b> <b>WASD</b> mover · <b>Espacio</b> saltar/subir · <b>Ctrl</b> bucear · <b>Shift</b> turbo · <b>Picar / Atrapar:</b> Clic Izq o F · <b>Poner / Usar:</b> Clic Der o R.</div>
+        <div class="ctrl-item"><b>Móvil / Tablet:</b> Joystick izq. para moverte (empuja a fondo para Turbo), arrastra la pantalla para mirar y usa los botones <b>Picar / Atrapar</b> y <b>Poner / Usar</b>.</div>
+        <div class="ctrl-item"><b>Construcción:</b> <b>Ctrl+Z</b> (o ↶) deshace el último bloque colocado · <b>B</b> activa el <b>Modo Romper</b> claro · vista previa fantasma del bloque.</div>
+        <div class="ctrl-item"><b>Atajos:</b> <b>E</b> Mochila/Crafteo · <b>J</b> Diario · <b>V</b> Cámara · <b>T</b> Día/Noche · <b>G</b> Hablar · <b>H</b> Ayuda · <b>F3</b> FPS.</div>
+      </div>
+      <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+        <button id="btn-play" class="px-btn green" type="button" style="font-size:17px; padding:11px 28px;">¡JUGAR AHORA!</button>
+      </div>
+      <div id="ios-pwa-tip">
+        📱 <b>Truco iPhone Safari (pantalla completa sin barras):</b> pulsa el botón <b>Compartir</b> de Safari y elige <b>"Añadir a pantalla de inicio"</b> para abrirlo a pantalla completa como una app.
+      </div>
+    </div>
+  </div>
+
+  <!-- Inventory & Crafting Modal -->
+  <div id="craft-modal" class="modal-backdrop hidden">
+    <div class="px-panel modal-box">
+      <div class="modal-title">
+        <h2>Mochila de Nutria & Crafteo</h2>
+        <button id="btn-close-craft" class="px-btn" type="button">Cerrar (Esc)</button>
+      </div>
+      <div class="inv-craft-grid">
+        <div>
+          <div class="section-sub">Tu Mochila (clic o arrastra a la barra)</div>
+          <div id="inv-list"></div>
+          <div id="modal-hotbar-wrap">
+            <div class="section-sub" style="margin-bottom:5px;">Barra Rápida (suelta aquí un objeto)</div>
+            <div id="modal-hotbar"></div>
+          </div>
+        </div>
+        <div>
+          <div class="section-sub">Fabricar Bloques y Mejoras</div>
+          <div id="recipe-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Journal / Quests Modal -->
+  <div id="journal-modal" class="modal-backdrop hidden">
+    <div class="px-panel modal-box">
+      <div class="modal-title">
+        <h2>Diario del Valle & Retos</h2>
+        <button id="btn-close-journal" class="px-btn" type="button">Cerrar (Esc)</button>
+      </div>
+      <div id="journal-stats" style="font-size:13px; color:#ccefff; margin-bottom:12px;"></div>
+      <div id="journal-quests"></div>
+      <div style="margin-top:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <span style="font-size:12px; color:#d6c5ae;">Tu progreso, calidad y construcciones se guardan automáticamente.</span>
+        <div style="display:flex; gap:8px;">
+          <button id="btn-save-now" class="px-btn aqua" type="button">Guardar Ahora</button>
+          <button id="btn-reset-world" class="px-btn danger" type="button">Reiniciar partida</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reset Confirmation Modal -->
+  <div id="confirm-reset-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Confirmar reinicio">
+    <div id="confirm-reset-box" class="px-panel modal-box">
+      <h2 style="margin:0 0 8px; color:var(--gold);">¿Reiniciar partida?</h2>
+      <p style="font-size:13.5px; color:#f0e2ce; line-height:1.45; margin:0 0 16px;">
+        Se borrarán tus construcciones, mochila, mejoras y retos guardados para empezar un Valle del Río nuevo desde cero.
+      </p>
+      <div style="display:flex; gap:10px; justify-content:center;">
+        <button id="btn-cancel-reset" class="px-btn" type="button">Cancelar</button>
+        <button id="btn-confirm-reset" class="px-btn danger" type="button">Sí, reiniciar partida</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+  <script data-goatcounter="https://nutriacraft.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>

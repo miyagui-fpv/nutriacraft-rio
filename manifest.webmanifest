@@ -1,0 +1,18 @@
+{
+  "name": "NutriaCraft — Aventura Vóxel del Río",
+  "short_name": "NutriaCraft",
+  "description": "Juego 3D vóxel pixelado de una nutria: nada, bucea, recoge almejas y construye tu presa.",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#4c321e",
+  "theme_color": "#4c321e",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
